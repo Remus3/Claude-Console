@@ -116,6 +116,17 @@ test('paneTmpDir maps a pane cwd to <sidecar>/<CODE>/Temp/claude, longest root w
   assert.strictEqual(paneTmpDir(path.join(d, 'Main'), { rosterFile: path.join(d, 'missing.json'), sidecarRoot: side }), null);
 });
 
+test('trimTrailingSeps drops trailing separators only, and a long run stays fast', () => {
+  const { trimTrailingSeps } = require('../server/claudeenv');
+  for (const p of ['', '/', '\\', 'C:\\', 'C:\\a', 'C:\\a\\', 'C:/a//', 'C:\\a/\\/', '/a/b', 'a\\b c\\ ', '\\\\srv\\share\\']) {
+    assert.strictEqual(trimTrailingSeps(p), p.replace(/[\\/]+$/, ''), JSON.stringify(p));
+  }
+  const p = '/'.repeat(400000) + 'x';
+  const t0 = process.hrtime.bigint();
+  assert.strictEqual(trimTrailingSeps(p), p);
+  assert.ok(Number(process.hrtime.bigint() - t0) / 1e6 < 5000); // the regex needed a minute or more
+});
+
 test('only a claude pane gets CLAUDE_CODE_TMPDIR, replacing an inherited one', () => {
   const base = { claude_code_tmpdir: 'C:/inherited' };
   const env = buildPaneEnv(base, { kind: 'claude', account: {}, tmpDir: 'D:/Scratch/SA/Temp/claude' });

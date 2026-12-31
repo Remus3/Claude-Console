@@ -60,8 +60,16 @@ function deleteVar(env, name) {
 // (the headless spawn helper's child env): <sidecar root>\<CODE>\Temp\claude, only when
 // <sidecar root>\<CODE> exists. CODE = the roster tree whose root holds the pane
 // cwd (longest root wins); anything else -> null (unchanged behaviour).
+// Trailing separators go by a backward scan, not /[\\/]+$/: that regex retries from every
+// separator in a run, so its time grew with the square of the run's length.
+function trimTrailingSeps(p) {
+  let n = p.length;
+  while (n > 0 && (p[n - 1] === '/' || p[n - 1] === '\\')) n--;
+  return p.slice(0, n);
+}
+
 function normDir(p) {
-  return path.resolve(String(p)).replace(/[\\/]+$/, '').toLowerCase();
+  return trimTrailingSeps(path.resolve(String(p))).toLowerCase();
 }
 
 function rosterTrees(rosterFile) {
@@ -160,4 +168,4 @@ function claudeMissingMessage() {
   return 'Claude Code is not installed. In PowerShell run: irm https://claude.ai/install.ps1 | iex   Then click the project again.';
 }
 
-module.exports = { resolveClaude, buildPaneEnv, paneTmpDir, rosterTrees, hookSettings, SESSION_VARS, claudeCandidates, CLAUDE_MISSING, claudeMissingMessage };
+module.exports = { resolveClaude, buildPaneEnv, paneTmpDir, trimTrailingSeps, rosterTrees, hookSettings, SESSION_VARS, claudeCandidates, CLAUDE_MISSING, claudeMissingMessage };

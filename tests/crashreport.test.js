@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const { tmpdir } = require('./helpers');
 const CR = require('../installer/crashreport');
-const { scrub, needleHits } = require('../installer/contribute');
+const { scrub, scrubEmails, needleHits } = require('../installer/contribute');
 const cli = require('../installer/cli');
 
 const w = (p, s) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); };
@@ -50,6 +50,33 @@ test('scrub: user and host names anywhere, tokens, 32+ hex, artifact URLs, conso
   assert.strictEqual(scrub('id 123e4567-e89b-12d3-a456-426614174000 ghp_' + 'a'.repeat(30)), 'id <ID> <TOKEN>', 'the old contract still holds');
   assert.deepStrictEqual(needleHits('all clean', ['zz']), []);
   assert.deepStrictEqual(needleHits('has Zz inside', ['zz']), ['zz']);
+});
+
+// The email scan replaced a regex that took quadratic time on a long run without a match. It
+// must scrub exactly what the regex did, whatever the text.
+test('scrub: the email scan matches what the old regex matched', () => {
+  const old = (t) => t.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<EMAIL>');
+  for (const t of ['', '@', 'no address', 'write to zelda@example.com.', '<z.t+tag@mail.invalid>, b@example.org', 'zelda@example', 'zelda@.com', 'z@example.c',
+    'z@example.com1y@example.org', 'z@@example.com', 'z@example.com@example.org', 'git@example.com:repo.git', '%%%@example.com', 'z@example.com-x.9']) {
+    assert.strictEqual(scrubEmails(t), old(t), JSON.stringify(t));
+  }
+  const abc = ['a', 'Z', '1', '.', '-', '%', '_', '@', '@', '.', ' ', '\n'];
+  let seed = 7;
+  const next = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  for (let i = 0; i < 20000; i++) {
+    let t = '';
+    for (let k = next(24); k >= 0; k--) t += abc[next(abc.length)];
+    assert.strictEqual(scrubEmails(t), old(t), JSON.stringify(t));
+  }
+});
+
+test('scrub: a long run without an address stays fast', () => {
+  for (const t of ['%'.repeat(400000), 'a'.repeat(200000) + '@' + 'b'.repeat(200000), 'a@'.repeat(200000)]) {
+    const t0 = process.hrtime.bigint();
+    assert.strictEqual(scrubEmails(t), t);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert.ok(ms < 5000, 'took ' + ms + ' ms'); // about 10 ms; the regex needed a minute or more
+  }
 });
 
 // CON-RECOVER-TEMP-GAP: scrub() itself covers the temp folder, so the crash report and the

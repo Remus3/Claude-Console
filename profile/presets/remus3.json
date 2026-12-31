@@ -3,9 +3,9 @@
  "preset": "remus3",
  "title": "Remus3's current settings",
  "profile_version": "1.0.0",
- "kit_source_version": 28,
- "generated_from": "2817fa4f9297ef6beea6a9b7b3189314f1277f85",
- "source_sha": "70b5347de94475e19e4c64291c35d2a8f6e78aaf49a8509c76b425e4f171b068",
+ "kit_source_version": 44,
+ "generated_from": "e5002b79f66280ad8c896ed1598cd221e41bc819",
+ "source_sha": "97fadb6a9faa9e3f4df7a59b9c1445a4d19df9907400907d1bb4e49e1a1628ef",
  "counts": {
   "modules": 22,
   "modules_on": 22,
@@ -266,7 +266,7 @@
   },
   "rule-hook-output": {
    "state": "on",
-   "rule": "author-runs"
+   "rule": "module-default"
   },
   "set-statusline-user": {
    "state": "on",
@@ -442,7 +442,7 @@
   },
   "conv-memory-layout": {
    "state": "on",
-   "rule": "author-runs"
+   "rule": "module-default"
   },
   "conv-roadmap-open-only": {
    "state": "on",

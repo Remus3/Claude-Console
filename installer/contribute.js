@@ -31,6 +31,41 @@ function tempDirs() {
   return [...out];
 }
 
+// Replaces exactly what /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g matches, in linear
+// time. That regex retries the local part from every character of a long run, so a log line
+// of 100,000 such characters took seconds. Here each "@" is looked at once: walk left over the
+// local part (not into the previous match), right over the domain, then take the last dot
+// that has a domain character before it and two letters after it.
+const EMAIL_LOCAL = /[A-Za-z0-9._%+-]/;
+const EMAIL_DOMAIN = /[A-Za-z0-9.-]/;
+const EMAIL_LETTER = /[A-Za-z]/;
+function scrubEmails(s) {
+  let out = '';
+  let last = 0; // end of the previous match
+  let at = s.indexOf('@');
+  while (at >= 0) {
+    let start = at;
+    while (start > last && EMAIL_LOCAL.test(s[start - 1])) start--;
+    let end = -1;
+    if (start < at) {
+      let stop = at + 1;
+      while (stop < s.length && EMAIL_DOMAIN.test(s[stop])) stop++;
+      for (let dot = stop - 3; dot > at + 1; dot--) {
+        if (s[dot] !== '.' || !EMAIL_LETTER.test(s[dot + 1]) || !EMAIL_LETTER.test(s[dot + 2])) continue;
+        end = dot + 3;
+        while (end < stop && EMAIL_LETTER.test(s[end])) end++;
+        break;
+      }
+    }
+    if (end > 0) {
+      out += s.slice(last, start) + '<EMAIL>';
+      last = end;
+    }
+    at = s.indexOf('@', Math.max(end, at + 1));
+  }
+  return out + s.slice(last);
+}
+
 // Scrubber shared by the patch, the crash report and the recovery prompt (CON-013 L3
 // extends it, addendum e.2). o: home, localDir, baseDir, username, hostname, token (the
 // console token), machineDir (<dataDir>/machine: anything under it goes), extra (literals).
@@ -49,7 +84,7 @@ function scrub(text, o) {
     for (const form of [l, l.replace(/\\/g, '/'), l.replace(/\\/g, '\\\\')]) s = s.replace(new RegExp(reEsc(form), 'gi'), '<PATH>');
   }
   if (o.token && String(o.token).length >= 8) s = s.split(String(o.token)).join('<TOKEN>');
-  s = s.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '<EMAIL>');
+  s = scrubEmails(s);
   s = s.replace(/https?:\/\/claude\.ai\/(?:code\/)?artifact\/[A-Za-z0-9_-]+/g, '<URL>');
   s = s.replace(/\b(X-Console-Token\s*[:=]\s*)\S+/gi, '$1<TOKEN>');
   s = s.replace(/([?&](?:token|access_token|auth|key)=)[^\s&"'<>]+/gi, '$1<TOKEN>');
@@ -160,4 +195,4 @@ function send(result, o) {
   return r && r.status === 0 ? { sent: true, url: String(r.stdout || '').trim() } : { sent: false, reason: 'gh failed', issueUrl: result.issueUrl };
 }
 
-module.exports = { scrub, needleHits, makePatch, send, diffStat };
+module.exports = { scrub, scrubEmails, needleHits, makePatch, send, diffStat };
